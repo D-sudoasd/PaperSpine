@@ -4,15 +4,12 @@ import importlib.util
 import io
 import json
 import shutil
-import sys
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 from urllib.request import urlopen
 
-
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_PATH = Path(__file__).with_name("paperspine5_runtime.py")
 SPEC = importlib.util.spec_from_file_location("paperspine5_runtime", RUNTIME_PATH)
 assert SPEC and SPEC.loader
@@ -66,7 +63,9 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(set(result["hosts"]), {"codex", "claude-code", "dsh", "standalone-skill"})
         response = runtime.handle_mcp({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}, ROOT)
-        self.assertEqual(len(response["result"]["tools"]), 7)
+        tool_names = {tool["name"] for tool in response["result"]["tools"]}
+        self.assertEqual(len(response["result"]["tools"]), 34)
+        self.assertTrue({"paperspine5_health", "paperspine5_status", "paperspine5_open_workspace"}.issubset(tool_names))
 
     def test_mcp_status_configuration_and_workspace_lifecycle(self) -> None:
         status = runtime.handle_mcp(
@@ -95,7 +94,7 @@ class RuntimeTests(unittest.TestCase):
     def test_bridge_envelope_uses_same_dispatch(self) -> None:
         request = {
             "protocol": "paperspine5.host",
-            "version": "0.1.0",
+            "version": "0.4.0",
             "request_id": "bridge-1",
             "host": "standalone-skill",
             "action": "snapshot",
@@ -106,6 +105,24 @@ class RuntimeTests(unittest.TestCase):
         code = runtime.serve_bridge(ROOT, io.StringIO(json.dumps(request)), output)
         self.assertEqual(code, 0, output.getvalue())
         self.assertEqual(json.loads(output.getvalue())["result"]["host_next"]["host"], "standalone-skill")
+
+    def test_bridge_envelope_supports_legacy_and_rejects_unsupported_versions(self) -> None:
+        legacy_request = {
+            "protocol": "paperspine5.host",
+            "version": "0.2.0",
+            "request_id": "bridge-legacy",
+            "host": "standalone-skill",
+            "action": "snapshot",
+            "job_path": str(self.job),
+            "payload": {},
+        }
+        legacy_out = io.StringIO()
+        self.assertEqual(runtime.serve_bridge(ROOT, io.StringIO(json.dumps(legacy_request)), legacy_out), 0, legacy_out.getvalue())
+        self.assertEqual(json.loads(legacy_out.getvalue())["result"]["host_next"]["host"], "standalone-skill")
+
+        unsupported_request = dict(legacy_request, version="0.1.0", request_id="bridge-unsupported")
+        unsupported_out = io.StringIO()
+        self.assertNotEqual(runtime.serve_bridge(ROOT, io.StringIO(json.dumps(unsupported_request)), unsupported_out), 0)
 
 
 if __name__ == "__main__":

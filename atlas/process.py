@@ -1,5 +1,10 @@
-# -*- coding: utf-8 -*-
-import datetime, json, os, re, sys, collections
+import collections
+import datetime
+import json
+import os
+import re
+import sys
+
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -360,7 +365,6 @@ ORG_ALIASES = {
     "southwest university": ("Southwest University", "西南大学", S, "Chongqing"),
     "civil aviation university of china": ("Civil Aviation University of China", "中国民航大学", S, "Tianjin"),
     "shanghai ocean university": ("Shanghai Ocean University", "上海海洋大学", S, "Shanghai"),
-    "fudan university": ("Fudan University", "复旦大学", S, "Shanghai"),
     "wuhan university of technology": ("Wuhan University of Technology", "武汉理工大学", S, "Wuhan"),
     "kochi university of technology": ("Kochi University of Technology", "高知工科大学", S, "Kochi"),
     "technical university of munich": ("Technical University of Munich", "慕尼黑工业大学", S, "Munich"),
